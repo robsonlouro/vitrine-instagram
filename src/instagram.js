@@ -1,11 +1,14 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { MAX_BUTTON_TITLE } from './menu.js';
 
-// Instagram API com login do Instagram: webhook de mensagens e envio pelo Graph API.
-// Documentação: developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/messaging-api
-
-// Versão vista na documentação em 14/11/2026; troque com INSTAGRAM_GRAPH_VERSION se o Meta descontinuar.
-export const GRAPH_URL = `https://graph.instagram.com/${process.env.INSTAGRAM_GRAPH_VERSION || 'v27.0'}`;
+// Instagram API: webhook de mensagens e envio pelo Graph API.
+// Apps novos do Meta usam o "login unificado" (14/11/2026): token de usuário do sistema, que não
+// expira, aceito em graph.facebook.com (graph.instagram.com recusa esse token). O envio vai para
+// /<ID da conta do Instagram>/messages. Host e versão são configuráveis porque a documentação
+// desse fluxo ainda é incompleta.
+const GRAPH_HOST = process.env.INSTAGRAM_GRAPH_HOST || 'graph.facebook.com';
+const GRAPH_VERSION = process.env.INSTAGRAM_GRAPH_VERSION || 'v25.0';
+export const GRAPH_URL = `https://${GRAPH_HOST}/${GRAPH_VERSION}`;
 export const MAX_TEXT_BYTES = 1000;
 export const MAX_QUICK_REPLIES = 13;
 
@@ -83,23 +86,40 @@ export function buildMessages(userId, { text, buttons = [] }) {
   }));
 }
 
-export function createInstagramClient({ accessToken, fetchImpl = fetch }) {
+async function graphError(response, what) {
+  const detail = await response.json().catch(() => ({}));
+  const error = new Error(`Instagram recusou ${what} (${response.status}): ${detail?.error?.message || 'sem detalhe'}`);
+  error.status = response.status;
+  error.code = detail?.error?.code;
+  return error;
+}
+
+// accountId: ID da conta do Instagram (INSTAGRAM_ACCOUNT_ID). Sem ele, usa o ID que veio no
+// webhook (entry.id) da última mensagem recebida.
+export function createInstagramClient({ accessToken, accountId = null, fetchImpl = fetch, graphUrl = GRAPH_URL }) {
+  let knownAccountId = accountId;
+  const auth = { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' };
+
+  function rememberAccount(id) {
+    if (!knownAccountId && id) knownAccountId = String(id);
+  }
+
   async function send(userId, reply) {
     if (!accessToken) throw new Error('INSTAGRAM_ACCESS_TOKEN não configurado.');
+    if (!knownAccountId) throw new Error('ID da conta do Instagram desconhecido: configure INSTAGRAM_ACCOUNT_ID.');
     for (const body of buildMessages(userId, reply)) {
-      const response = await fetchImpl(`${GRAPH_URL}/me/messages`, {
-        method: 'POST',
-        headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      if (!response.ok) {
-        const detail = await response.json().catch(() => ({}));
-        const error = new Error(`Instagram recusou a mensagem (${response.status}): ${detail?.error?.message || 'sem detalhe'}`);
-        error.status = response.status;
-        error.code = detail?.error?.code;
-        throw error;
-      }
+      const response = await fetchImpl(`${graphUrl}/${knownAccountId}/messages`, { method: 'POST', headers: auth, body: JSON.stringify(body) });
+      if (!response.ok) throw await graphError(response, 'a mensagem');
     }
   }
-  return { send };
+
+  // Assina as mensagens da conta para este app. Sem isso o Meta não chama o webhook.
+  async function subscribe(fields = ['messages']) {
+    if (!knownAccountId) throw new Error('ID da conta do Instagram desconhecido: configure INSTAGRAM_ACCOUNT_ID.');
+    const response = await fetchImpl(`${graphUrl}/${knownAccountId}/subscribed_apps?subscribed_fields=${fields.join(',')}`, { method: 'POST', headers: auth });
+    if (!response.ok) throw await graphError(response, 'a assinatura do webhook');
+    return response.json().catch(() => ({}));
+  }
+
+  return { send, subscribe, rememberAccount, get accountId() { return knownAccountId; } };
 }

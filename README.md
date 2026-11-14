@@ -36,8 +36,8 @@ Resposta do agente:
 ## Configuração
 
 1. **Instagram:** conta profissional (Comercial ou Criador de conteúdo).
-2. **Meta for Developers:** app com o produto Instagram, na configuração "API com login do Instagram". Gere o token da conta e copie a chave secreta do app (Configurações do app → Básico).
-3. **Webhook:** URL `https://<servico>/instagram/webhook`, o mesmo texto de `INSTAGRAM_VERIFY_TOKEN` no campo de verificação, e assinatura do campo `messages`.
+2. **Meta for Developers:** app com o caso de uso "Gerenciar mensagens e conteúdo no Instagram". Apps novos usam o **login unificado**: a conta do Instagram precisa estar no portfólio empresarial (Meta Business Suite → Contas → Contas do Instagram) e ter a função **Testador do Instagram** no app (aceita em Instagram → Configurações → Apps e sites → Convites do testador). Em Casos de uso → "API setup with Unified login" → "Gerar tokens de acesso", gere o token (de usuário do sistema, não expira) e anote o ID da conta. Copie também a chave secreta do app (Configurações do app → Básico).
+3. **Webhook:** URL `https://<servico>/instagram/webhook`, o mesmo texto de `INSTAGRAM_VERIFY_TOKEN` no campo de verificação, e assinatura do campo `messages`. Com `INSTAGRAM_ACCOUNT_ID`, a vitrine também assina as mensagens da conta (`subscribed_apps`) a cada partida.
 4. **Supabase** (`comercio-chatbot`): SQL Editor → **cole o conteúdo** de `supabase/schema.sql` e execute.
 5. **Hospedagem:** Web Service Node, `npm install` e `npm start`, com as variáveis de `.env.example` como Environment Variables. `VITRINE_AGENT_SECRET` precisa ser igual nos dois agentes.
 

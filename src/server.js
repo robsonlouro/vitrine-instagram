@@ -4,6 +4,7 @@ import { createApp } from './app.js';
 import { createAgentsClient } from './agents-client.js';
 import { createInstagramClient } from './instagram.js';
 import { createRouter } from './router.js';
+import { safeError } from './log-safety.js';
 import { createMemorySessionStore, createSupabaseSessionStore } from './session-store.js';
 
 const env = process.env;
@@ -34,6 +35,17 @@ for (const [id, url] of Object.entries({ agendamento: env.AGENT_SCHEDULING_URL, 
 }
 
 const router = createRouter({ sessions, agents });
-const instagram = createInstagramClient({ accessToken: env.INSTAGRAM_ACCESS_TOKEN });
+const instagram = createInstagramClient({ accessToken: env.INSTAGRAM_ACCESS_TOKEN, accountId: env.INSTAGRAM_ACCOUNT_ID || null });
+if (!env.INSTAGRAM_ACCOUNT_ID) console.warn('INSTAGRAM_ACCOUNT_ID ausente: o envio usa o ID da primeira mensagem recebida, e o webhook não é assinado na partida.');
 const port = Number(env.PORT || 3000);
-createApp({ config, router, instagram }).listen(port, '0.0.0.0', () => console.log(`Vitrine do Instagram ouvindo na porta ${port}.`));
+createApp({ config, router, instagram }).listen(port, '0.0.0.0', async () => {
+  console.log(`Vitrine do Instagram ouvindo na porta ${port}.`);
+  if (!env.INSTAGRAM_ACCOUNT_ID) return;
+  // Assinar de novo a cada partida é inofensivo e garante que o webhook de mensagens está ligado.
+  try {
+    await instagram.subscribe(['messages']);
+    console.log('Webhook de mensagens assinado para a conta do Instagram.');
+  } catch (error) {
+    console.error('Falha ao assinar o webhook de mensagens:', safeError(error));
+  }
+});

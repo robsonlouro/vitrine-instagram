@@ -61,15 +61,33 @@ test('botões vão só na última parte e com título cortado em 20 caracteres',
   assert.deepEqual(messages[1].message.quick_replies, [{ content_type: 'text', title: 'Um título comprido d', payload: 'p' }]);
 });
 
-test('envio usa Bearer token e transforma recusa do Meta em erro com o código', async () => {
+test('envio pelo login unificado: graph.facebook.com, /<conta>/messages e Bearer token', async () => {
   const requests = [];
-  const ok = createInstagramClient({ accessToken: 'IGAAtoken', fetchImpl: async (url, init) => { requests.push({ url, init }); return { ok: true, json: async () => ({}) }; } });
+  const ok = createInstagramClient({ accessToken: 'EAAtoken', accountId: '1784', fetchImpl: async (url, init) => { requests.push({ url, init }); return { ok: true, json: async () => ({}) }; } });
   await ok.send('111', { text: 'oi' });
-  assert.match(requests[0].url, /graph\.instagram\.com\/v\d+\.\d\/me\/messages$/);
-  assert.equal(requests[0].init.headers.authorization, 'Bearer IGAAtoken');
+  assert.match(requests[0].url, /^https:\/\/graph\.facebook\.com\/v\d+\.\d\/1784\/messages$/);
+  assert.equal(requests[0].init.headers.authorization, 'Bearer EAAtoken');
   assert.deepEqual(JSON.parse(requests[0].init.body), { recipient: { id: '111' }, message: { text: 'oi' } });
-  const refused = createInstagramClient({ accessToken: 't', fetchImpl: async () => ({ ok: false, status: 400, json: async () => ({ error: { message: 'outside of allowed window', code: 10 } }) }) });
+  const refused = createInstagramClient({ accessToken: 't', accountId: '1', fetchImpl: async () => ({ ok: false, status: 400, json: async () => ({ error: { message: 'outside of allowed window', code: 10 } }) }) });
   await assert.rejects(refused.send('111', { text: 'oi' }), (error) => error.code === 10 && /outside of allowed window/.test(error.message));
+});
+
+test('sem INSTAGRAM_ACCOUNT_ID, usa a conta da primeira mensagem recebida, e só ela', async () => {
+  const urls = [];
+  const client = createInstagramClient({ accessToken: 't', fetchImpl: async (url) => { urls.push(url); return { ok: true, json: async () => ({}) }; } });
+  await assert.rejects(client.send('111', { text: 'oi' }), /INSTAGRAM_ACCOUNT_ID/);
+  client.rememberAccount('IG1');
+  client.rememberAccount('IG2');
+  await client.send('111', { text: 'oi' });
+  assert.match(urls[0], /\/IG1\/messages$/);
+});
+
+test('assinatura do webhook de mensagens na conta', async () => {
+  const calls = [];
+  const client = createInstagramClient({ accessToken: 't', accountId: '1784', fetchImpl: async (url, init) => { calls.push({ url, method: init.method }); return { ok: true, json: async () => ({ success: true }) }; } });
+  assert.deepEqual(await client.subscribe(['messages']), { success: true });
+  assert.match(calls[0].url, /\/1784\/subscribed_apps\?subscribed_fields=messages$/);
+  assert.equal(calls[0].method, 'POST');
 });
 
 test('cliente dos agentes manda o segredo e aceita só respostas no formato combinado', async () => {

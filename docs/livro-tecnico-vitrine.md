@@ -35,3 +35,14 @@ O Meta entrega as mensagens de uma conta do Instagram em um único webhook. Para
 ### 5.1 Criação (14/11/2026)
 
 Projeto criado com webhook, menu, contato, repasse aos agentes e `/send`. 25 testes; dez proteções (assinatura, eco, reenvio, ordem, segredo do `/send`, silêncio no contato, números só no menu, payload desconhecido, botões na última parte, logs sem token) foram retiradas uma a uma, e cada retirada derrubou ao menos um teste. A porta `/channels/instagram/messages` dos agentes ainda não existe: é o próximo passo (agente de vendas, depois o de agendamento). Dados do Meta conferidos na documentação em 14/11/2026: até 13 botões rápidos, título até 20 caracteres, texto até 1000 bytes, botões indisponíveis no computador.
+
+### 5.2 Login unificado do Meta (14/11/2026)
+
+Ao configurar o app "Vitrine Agentes", o Meta informou que a configuração "API com login do Instagram" não está disponível para apps novos: eles usam o **login unificado** (Login do Facebook para Empresas), com token de usuário do sistema que não expira e as permissões `instagram_basic` e `instagram_manage_messages`. Relatos de outros desenvolvedores indicam que esse token funciona em `graph.facebook.com` e é recusado em `graph.instagram.com`.
+
+- O envio passou para `graph.facebook.com/<versão>/<ID da conta>/messages`; servidor e versão são configuráveis (`INSTAGRAM_GRAPH_HOST`, `INSTAGRAM_GRAPH_VERSION`), porque a documentação desse fluxo ainda é incompleta e a primeira mensagem real vai confirmar.
+- `INSTAGRAM_ACCOUNT_ID` informa a conta; sem ele, a vitrine usa o `entry.id` da primeira mensagem recebida.
+- Na partida, com o ID configurado, a vitrine chama `POST /<ID>/subscribed_apps?subscribed_fields=messages`, para o Meta entregar as mensagens da conta ao webhook; falha só vai para o log.
+- Configuração feita no Meta: conta @ia_paranegocio no portfólio "Automatize com IA", função Testador do Instagram no app (convite aceito em Apps e sites) e token gerado pela pessoa usuária.
+
+27 testes.
