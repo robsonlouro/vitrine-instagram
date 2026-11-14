@@ -1,0 +1,19 @@
+{
+  "name": "vitrine-instagram",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vitrine no Instagram: apresenta o Agente de Agendamento e o Agente de Vendas e repassa a conversa ao agente escolhido.",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.8",
+    "dotenv": "^16.4.7"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,37 @@
+# Livro técnico — vitrine no Instagram
+
+## 1. Objetivo
+
+Uma conta do Instagram que "vende" os agentes de atendimento: apresenta o Agente de Agendamento e o Agente de Vendas, deixa a pessoa testar cada um no Direct e oferece contato com a equipe. No Telegram não há vitrine; cada agente tem o próprio bot.
+
+## 2. Por que um serviço à parte
+
+O Meta entrega as mensagens de uma conta do Instagram em um único webhook. Para dois agentes atenderem a mesma conta, alguém precisa receber tudo e repassar. A vitrine faz só isso: não conhece agenda, cardápio nem pedidos.
+
+## 3. Módulos
+
+| Arquivo | Papel |
+|---|---|
+| `src/menu.js` | Textos, botões e leitura dos comandos (botão, "menu", "1/2/3" e nomes digitados). Funções puras. |
+| `src/router.js` | Decide a resposta de cada mensagem conforme o modo da pessoa: menu, agente ou contato. |
+| `src/instagram.js` | Assinatura do Meta, verificação do webhook, leitura dos eventos e envio pelo Graph API (texto dividido em 1000 bytes, botões só na última parte). |
+| `src/agents-client.js` | Chamada à porta interna dos agentes, com segredo e tempo limite de 25 s. |
+| `src/session-store.js` | Modo de cada pessoa na tabela `vitrine_sessions` (ou em memória). |
+| `src/app.js` | Servidor HTTP: webhook, `/send` para avisos dos agentes, reenvios barrados pelo ID da mensagem e fila por pessoa. |
+| `src/log-safety.js` | Logs sem tokens do Meta nem do Telegram. |
+
+## 4. Decisões
+
+1. **Tabela própria** (`vitrine_sessions`) no Supabase do agente de vendas, a pedido da pessoa usuária: guarda só o modo de cada pessoa (`menu`, `agendamento`, `vendas`, `contato`).
+2. **Nomes:** "Agente de Agendamento" e "Agente de Vendas" no texto; botões curtos ("📅 Agendamento", "🛒 Vendas", "💬 Falar conosco", "🔁 Trocar agente") porque o Instagram corta em 20 caracteres.
+3. **Contato:** o bot responde uma vez e fica em silêncio; as mensagens seguintes aparecem na caixa de entrada da conta para a equipe responder pelo app do Instagram.
+4. **Resposta imediata ao Meta:** o 200 sai antes de processar, porque o agente pode levar alguns segundos com a IA e o Meta reenvia mensagens lentas. O ID da mensagem (`mid`) barra o reenvio; uma fila por pessoa mantém a ordem das respostas.
+5. **Botões no computador:** o Instagram não mostra botões rápidos no navegador, então números e nomes digitados também escolhem, mas só no menu (dentro de um agente, "2" é conversa).
+6. **Falha fechada:** sem `INSTAGRAM_APP_SECRET`, `INSTAGRAM_VERIFY_TOKEN` e `INSTAGRAM_ACCESS_TOKEN` o servidor não sobe; mensagem sem assinatura válida recebe 401 e não é processada.
+7. **Janela de 24 horas:** o Instagram só aceita mensagens até 24 horas depois da última mensagem da pessoa. `/send` devolve `fora_da_janela` quando o Meta recusa por isso.
+
+## 5. Histórico
+
+### 5.1 Criação (14/11/2026)
+
+Projeto criado com webhook, menu, contato, repasse aos agentes e `/send`. 25 testes; dez proteções (assinatura, eco, reenvio, ordem, segredo do `/send`, silêncio no contato, números só no menu, payload desconhecido, botões na última parte, logs sem token) foram retiradas uma a uma, e cada retirada derrubou ao menos um teste. A porta `/channels/instagram/messages` dos agentes ainda não existe: é o próximo passo (agente de vendas, depois o de agendamento). Dados do Meta conferidos na documentação em 14/11/2026: até 13 botões rápidos, título até 20 caracteres, texto até 1000 bytes, botões indisponíveis no computador.
