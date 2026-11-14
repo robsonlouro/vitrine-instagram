@@ -68,11 +68,19 @@ export function createApp({ config, router, instagram, log = console }) {
 
   async function handleWebhook(req, res) {
     const raw = await readBody(req);
-    if (!verifySignature(raw, req.headers['x-hub-signature-256'], config.appSecret)) return reply(res, 401, 'assinatura inválida');
+    if (!verifySignature(raw, req.headers['x-hub-signature-256'], config.appSecret)) {
+      // Sem este aviso, chave errada no Render parecia "o Meta não manda nada".
+      log.warn(`Webhook recusado: assinatura ${req.headers['x-hub-signature-256'] ? 'não confere' : 'ausente'}. Confira INSTAGRAM_APP_SECRET (chave secreta do app no Meta).`);
+      return reply(res, 401, 'assinatura inválida');
+    }
     let body;
     try { body = JSON.parse(raw.toString('utf8')); } catch { return reply(res, 400, 'json inválido'); }
     reply(res, 200, 'EVENT_RECEIVED');
-    const work = parseWebhook(body).filter((event) => firstTime(event.messageId)).map((event) => enqueue(event.userId, () => processEvent(event)));
+    const events = parseWebhook(body);
+    // Só contagens e tipo, nunca o conteúdo das mensagens.
+    const entries = Array.isArray(body?.entry) ? body.entry.length : 0;
+    log.info(`Webhook recebido: object=${String(body?.object).slice(0, 30)}, entradas=${entries}, mensagens=${events.length}.`);
+    const work = events.filter((event) => firstTime(event.messageId)).map((event) => enqueue(event.userId, () => processEvent(event)));
     return Promise.all(work);
   }
 

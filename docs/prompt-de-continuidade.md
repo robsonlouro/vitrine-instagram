@@ -18,5 +18,5 @@ Use este texto para retomar o projeto com uma IA.
 
 - Código e 27 testes prontos: webhook com assinatura, menu com Agendamento, Vendas e Falar conosco, repasse aos agentes, `/send` para avisos.
 - Tabela `vitrine_sessions` no Supabase `comercio-chatbot`.
-- Meta: app "Vitrine Agentes" com login unificado (livro 5.2); conta @ia_paranegocio no portfólio e testadora; token gerado pela pessoa usuária. Falta: serviço da vitrine na hospedagem e webhook no painel do Meta.
-- Próximo no código: porta `POST /channels/instagram/messages` no agente de vendas (separar a conversa do código do Telegram), depois no de agendamento; serviço da vitrine na hospedagem.
+- Meta: app "Vitrine Agentes" com login unificado (livro 5.2); conta @ia_paranegocio no portfólio e testadora; token gerado pela pessoa usuária. Serviço no Render (https://vitrine-instagram.onrender.com) e webhook configurado no Meta; o primeiro teste pelo Direct não teve resposta (livro 5.3).
+- Porta do agente de vendas pronta (pedidos-chatbot PR #9). Próximo: descobrir pelo log por que o Direct não respondeu; porta no agente de agendamento.
