@@ -4,7 +4,8 @@ import { createHmac } from 'node:crypto';
 import { createApp } from '../src/app.js';
 
 const config = { appSecret: 'app-secret', verifyToken: 'verificar-123', agentSecret: 'a'.repeat(24) };
-const quiet = { error: () => {} };
+const logs = [];
+const quiet = { error: () => {}, warn: (m) => logs.push(m), info: (m) => logs.push(m) };
 const sign = (raw) => `sha256=${createHmac('sha256', config.appSecret).update(raw).digest('hex')}`;
 
 async function start({ handle = async (event) => [{ text: `eco: ${event.text}` }], send } = {}) {
@@ -38,6 +39,7 @@ test('mensagem assinada recebe 200 na hora e a resposta sai pelo Instagram', asy
   assert.equal(response.status, 200);
   await until(() => app.sent.length === 1);
   assert.deepEqual(app.sent, [{ userId: '111', message: { text: 'eco: oi' } }]);
+  assert.ok(logs.includes('Webhook recebido: object=instagram, entradas=1, mensagens=1.'));
 });
 
 test('sem assinatura válida, nada é processado', async (t) => {
@@ -47,6 +49,8 @@ test('sem assinatura válida, nada é processado', async (t) => {
   const response = await fetch(`${app.base}/instagram/webhook`, { method: 'POST', headers: { 'x-hub-signature-256': 'sha256=00' }, body: raw });
   assert.equal(response.status, 401);
   assert.equal(app.handled.length, 0);
+  assert.ok(logs.some((m) => /assinatura não confere.*INSTAGRAM_APP_SECRET/.test(m)), 'avisa no log qual chave conferir');
+  assert.ok(!logs.some((m) => m.includes('oi')), 'conteúdo da mensagem não vai para o log');
 });
 
 test('reenvio do Meta com o mesmo ID de mensagem não responde duas vezes', async (t) => {

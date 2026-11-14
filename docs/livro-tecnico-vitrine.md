@@ -46,3 +46,10 @@ Ao configurar o app "Vitrine Agentes", o Meta informou que a configuração "API
 - Configuração feita no Meta: conta @ia_paranegocio no portfólio "Automatize com IA", função Testador do Instagram no app (convite aceito em Apps e sites) e token gerado pela pessoa usuária.
 
 27 testes.
+
+### 5.3 No ar e primeiro teste sem resposta (14/11/2026)
+
+- Serviço `vitrine-instagram` no Render (projeto "MVP Comércio"), em https://vitrine-instagram.onrender.com. Na partida, a assinatura do webhook na conta funcionou ("Webhook de mensagens assinado").
+- Webhook configurado pela pessoa usuária no painel do Meta. Uma mensagem no Direct não teve resposta, e o log não mostrava nada: a vitrine recusava assinatura errada em silêncio e não registrava as chamadas recebidas, então não dava para saber se o Meta tinha chamado.
+- **Agora o log mostra:** "Webhook recebido" com o tipo e as contagens (nunca o texto), e "Webhook recusado" quando a assinatura não confere, indicando conferir `INSTAGRAM_APP_SECRET`.
+- No mesmo log: `VITRINE_AGENT_SECRET ausente ou curto`. Sem ele, o menu aparece, mas os agentes respondem "indisponível".
