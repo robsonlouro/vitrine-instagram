@@ -68,3 +68,9 @@ A pessoa usuária pediu que o Claude agisse sozinho até o Instagram funcionar, 
 - **Correção:** a função `public.wake_agent(p_agent)` no Supabase `comercio-chatbot` (`supabase/wake-agents.sql`) usa a extensão `pg_net` para chamar o endereço do agente a partir do Supabase, ou seja, de fora do Render. Só os endereços da tabela `vitrine_agent_urls` podem ser chamados, e só o `service_role` executa a função. A vitrine chama `wake_agent` quando a pessoa escolhe um agente no menu e na primeira falha de uma mensagem, e continua tentando por até 75 s.
 - **Aplicado pelo Claude** no SQL Editor em 15/11. No teste, `wake_agent('vendas')` e `wake_agent('agendamento')` devolveram 200 em `net._http_response`, e um nome desconhecido devolveu NULL.
 - **Trocar o endereço de um agente:** mudar `AGENT_*_URL` no Render **e** a linha em `vitrine_agent_urls`.
+
+### 5.6 Os dois agentes funcionando pelo Direct (15/11/2026)
+
+- **Vendas:** pedido #3 feito pela pessoa usuária, por volta das 10:45, pela vitrine (livro do `pedidos-chatbot`, 6.11).
+- **Agendamento:** a porta do Instagram entrou no `barbearia-chatbot` (PR #23). O banco de produção da barbearia precisou aceitar sessão sem ID do Telegram (livro da barbearia, 11.57). Às 11:05, um corte foi marcado, listado e cancelado pelo Direct.
+- **Configuração final:** os três serviços no Render têm `VITRINE_AGENT_SECRET` com o mesmo valor. A vitrine tem `AGENT_SALES_URL=https://pedidos-chatbot.onrender.com` e `AGENT_SCHEDULING_URL=https://barbearia-chatbot-ce56.onrender.com`, iguais à tabela `vitrine_agent_urls`. No Meta, o webhook está com o campo `messages` assinado.
