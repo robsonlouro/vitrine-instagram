@@ -5,14 +5,16 @@
 create extension if not exists pg_net;
 
 create table if not exists public.vitrine_agent_urls (
-  agent_id text primary key check (agent_id in ('agendamento', 'vendas')),
+  agent_id text primary key check (agent_id in ('agendamento', 'vendas', 'vitrine')),
   url text not null check (url ~ '^https://[a-z0-9.-]+\.onrender\.com$')
 );
 alter table public.vitrine_agent_urls enable row level security;
 
 insert into public.vitrine_agent_urls (agent_id, url) values
   ('vendas', 'https://pedidos-chatbot.onrender.com'),
-  ('agendamento', 'https://barbearia-chatbot-ce56.onrender.com')
+  ('agendamento', 'https://barbearia-chatbot-ce56.onrender.com'),
+  -- O agente de vendas acorda a vitrine antes de mandar avisos de status (livro 5.7).
+  ('vitrine', 'https://vitrine-instagram.onrender.com')
 on conflict (agent_id) do update set url = excluded.url;
 
 create or replace function public.wake_agent(p_agent text)
@@ -34,3 +36,7 @@ $$;
 revoke all on function public.wake_agent(text) from public, anon, authenticated;
 grant execute on function public.wake_agent(text) to service_role;
 grant select on public.vitrine_agent_urls to service_role;
+
+-- Instalações anteriores ao livro 5.7: liberar a linha 'vitrine'.
+alter table public.vitrine_agent_urls drop constraint if exists vitrine_agent_urls_agent_id_check;
+alter table public.vitrine_agent_urls add constraint vitrine_agent_urls_agent_id_check check (agent_id in ('agendamento', 'vendas', 'vitrine'));
