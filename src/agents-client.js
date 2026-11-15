@@ -19,15 +19,19 @@ function cleanReply(reply) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function createAgentsClient({
-  urls, secret, fetchImpl = fetch, timeoutMs = AGENT_TIMEOUT_MS, totalMs = AGENT_TOTAL_MS, retryDelayMs = RETRY_DELAY_MS, now = () => Date.now(),
+  urls, secret, fetchImpl = fetch, wakeImpl = null, log = { warn: () => {} }, timeoutMs = AGENT_TIMEOUT_MS, totalMs = AGENT_TOTAL_MS, retryDelayMs = RETRY_DELAY_MS, now = () => Date.now(),
 }) {
   const isConfigured = (agentId) => Boolean(urls[agentId] && secret);
   const base = (agentId) => urls[agentId].replace(/\/$/, '');
 
-  // Acorda o agente quando a pessoa o escolhe no menu, antes da primeira mensagem de verdade.
+  // Acorda o agente: na escolha do menu e na primeira falha de uma mensagem. Pelo Supabase quando
+  // configurado (chamada de fora do Render); senão, chamada direta (serve fora do Render e nos testes).
   function warm(agentId) {
     if (!isConfigured(agentId)) return;
-    fetchImpl(`${base(agentId)}/`, { signal: AbortSignal.timeout(totalMs) }).catch(() => {});
+    const wake = wakeImpl
+      ? Promise.resolve().then(() => wakeImpl(agentId))
+      : fetchImpl(`${base(agentId)}/`, { signal: AbortSignal.timeout(totalMs) });
+    wake.catch((error) => log.warn(`Não consegui acordar o agente ${agentId}: ${error?.message || error}`));
   }
 
   async function attempt(agentId, body, limitMs) {
@@ -65,6 +69,7 @@ export function createAgentsClient({
       if (!result.retry || deadline - now() <= retryDelayMs) throw result.error;
       if (!warned) {
         warned = true;
+        warm(agentId);
         await Promise.resolve(onRetry?.()).catch(() => {});
       }
       await sleep(retryDelayMs);

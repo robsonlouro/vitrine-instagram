@@ -59,3 +59,12 @@ Ao configurar o app "Vitrine Agentes", o Meta informou que a configuração "API
 - **Causa do teste sem resposta (5.3):** os campos do webhook no painel do Meta estavam todos desativados. A URL e o token tinham sido salvos, mas nenhum campo estava assinado. Com `messages` assinado, às 10:02 o "oi" chegou e o menu foi enviado.
 - **Agentes "indisponíveis":** às 10:04 o Agente de Vendas respondeu 502. Era o Render acordando o serviço gratuito, que leva até ~50 s. Às 10:05 o Agente de Agendamento respondeu 429; ele ainda não tem a porta do Instagram.
 - **Correção:** ao escolher um agente no menu, a vitrine já faz uma chamada para acordá-lo. Se o agente responder 502/503/504, a conexão falhar ou o tempo esgotar, a vitrine tenta de novo a cada 4 s, por até 75 s no total, e na primeira nova tentativa avisa "Só um instante, estou chamando o Agente de...". Erro definitivo (401, 429, 500) não repete. Uma nova tentativa depois de tempo esgotado não duplica o pedido: o agente barra o mesmo ID de mensagem.
+
+### 5.5 Agente dormindo não acordava com chamada da vitrine (15/11/2026)
+
+A pessoa usuária pediu que o Claude agisse sozinho até o Instagram funcionar, documentando tudo.
+
+- **Diagnóstico:** com o PR #3 no ar, às 10:34 o Agente de Vendas respondeu 502 em todas as novas tentativas por 75 s, e o log do `pedidos-chatbot` não mostrou nenhuma partida. Às 10:42, uma chamada vinda de fora do Render acordou o mesmo serviço em 22 s, e logo depois a mensagem "Olá?" do Direct foi respondida pela Pizzaria Bella. Conclusão: no plano gratuito, a chamada de um serviço do Render para outro que está dormindo recebe 502 na hora e não o acorda. A chamada de fora acorda.
+- **Correção:** a função `public.wake_agent(p_agent)` no Supabase `comercio-chatbot` (`supabase/wake-agents.sql`) usa a extensão `pg_net` para chamar o endereço do agente a partir do Supabase, ou seja, de fora do Render. Só os endereços da tabela `vitrine_agent_urls` podem ser chamados, e só o `service_role` executa a função. A vitrine chama `wake_agent` quando a pessoa escolhe um agente no menu e na primeira falha de uma mensagem, e continua tentando por até 75 s.
+- **Aplicado pelo Claude** no SQL Editor em 15/11. No teste, `wake_agent('vendas')` e `wake_agent('agendamento')` devolveram 200 em `net._http_response`, e um nome desconhecido devolveu NULL.
+- **Trocar o endereço de um agente:** mudar `AGENT_*_URL` no Render **e** a linha em `vitrine_agent_urls`.
