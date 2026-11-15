@@ -16,17 +16,19 @@ function client(responses, options = {}) {
     if (next instanceof Error) throw next;
     return next;
   };
-  const agents = createAgentsClient({ urls: { vendas: 'https://vendas.example/' }, secret: SECRET, fetchImpl, retryDelayMs: 1, ...options });
-  return { agents, calls };
+  const wakes = [];
+  const agents = createAgentsClient({ urls: { vendas: 'https://vendas.example/' }, secret: SECRET, fetchImpl, wakeImpl: async (id) => { wakes.push(id); }, retryDelayMs: 1, ...options });
+  return { agents, calls, wakes };
 }
 
 test('agente acordando (502, rede) recebe novas tentativas e avisa uma vez só', async () => {
-  const { agents, calls } = client([status(502), new TypeError('fetch failed'), ok([{ text: 'Oi!', buttons: [] }])]);
+  const { agents, calls, wakes } = client([status(502), new TypeError('fetch failed'), ok([{ text: 'Oi!', buttons: [] }])]);
   let warned = 0;
   const replies = await agents.ask('vendas', { userId: '1', text: 'oi' }, { onRetry: () => { warned += 1; } });
   assert.deepEqual(replies, [{ text: 'Oi!', buttons: [] }]);
   assert.equal(calls.length, 3);
   assert.equal(warned, 1);
+  assert.deepEqual(wakes, ['vendas'], 'pede ao Supabase para acordar o agente na primeira falha');
   assert.equal(calls[0].url, 'https://vendas.example/channels/instagram/messages');
   assert.equal(calls[0].init.headers['x-vitrine-secret'], SECRET);
 });
@@ -46,12 +48,25 @@ test('prazo total esgotado desiste com o último erro', async () => {
   assert.ok(calls.length < 4, 'para antes de passar do prazo');
 });
 
-test('escolher o agente no menu já manda acordá-lo', async () => {
-  const { agents, calls } = client([ok([])]);
+test('escolher o agente no menu já manda acordá-lo pelo Supabase', async () => {
+  const { agents, calls, wakes } = client([]);
   const router = createRouter({ sessions: createMemorySessionStore(), agents, log: { error: () => {} } });
   await router.handle({ userId: '1', text: '', payload: 'agent:vendas' });
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(calls.map((call) => call.url), ['https://vendas.example/']);
+  assert.deepEqual(wakes, ['vendas']);
+  assert.equal(calls.length, 0, 'não chama o agente direto quando o Supabase acorda');
+});
+
+test('sem Supabase, acorda com chamada direta; falha ao acordar só vira aviso', async () => {
+  const calls = [];
+  const direct = createAgentsClient({ urls: { vendas: 'https://vendas.example' }, secret: SECRET, fetchImpl: async (url) => { calls.push(url); return ok([]); } });
+  direct.warm('vendas');
+  assert.deepEqual(calls, ['https://vendas.example/']);
+  const warnings = [];
+  const broken = createAgentsClient({ urls: { vendas: 'https://vendas.example' }, secret: SECRET, wakeImpl: async () => { throw new Error('rpc fora'); }, log: { warn: (m) => warnings.push(m) } });
+  broken.warm('vendas');
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.match(warnings[0], /rpc fora/);
 });
 
 test('enquanto o agente acorda, a pessoa recebe "só um instante" antes da resposta', async () => {

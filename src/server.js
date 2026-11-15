@@ -29,6 +29,11 @@ const sessions = supabase ? createSupabaseSessionStore(supabase) : createMemoryS
 const agents = createAgentsClient({
   urls: { agendamento: env.AGENT_SCHEDULING_URL, vendas: env.AGENT_SALES_URL },
   secret: config.agentSecret && config.agentSecret.length >= 24 ? config.agentSecret : null,
+  // Chamada de um serviço do Render para outro dormindo não o acorda; o Supabase chama de fora (livro 5.5).
+  wakeImpl: supabase
+    ? async (agentId) => { const { error } = await supabase.rpc('wake_agent', { p_agent: agentId }); if (error) throw new Error(error.message); }
+    : null,
+  log: console,
 });
 for (const [id, url] of Object.entries({ agendamento: env.AGENT_SCHEDULING_URL, vendas: env.AGENT_SALES_URL })) {
   if (!url) console.warn(`URL do agente ${id} ausente: quem escolher esse agente recebe "indisponível".`);
