@@ -74,3 +74,9 @@ A pessoa usuária pediu que o Claude agisse sozinho até o Instagram funcionar, 
 - **Vendas:** pedido #3 feito pela pessoa usuária, por volta das 10:45, pela vitrine (livro do `pedidos-chatbot`, 6.11).
 - **Agendamento:** a porta do Instagram entrou no `barbearia-chatbot` (PR #23). O banco de produção da barbearia precisou aceitar sessão sem ID do Telegram (livro da barbearia, 11.57). Às 11:05, um corte foi marcado, listado e cancelado pelo Direct.
 - **Configuração final:** os três serviços no Render têm `VITRINE_AGENT_SECRET` com o mesmo valor. A vitrine tem `AGENT_SALES_URL=https://pedidos-chatbot.onrender.com` e `AGENT_SCHEDULING_URL=https://barbearia-chatbot-ce56.onrender.com`, iguais à tabela `vitrine_agent_urls`. No Meta, o webhook está com o campo `messages` assinado.
+
+### 5.7 Aviso de status não chegava ao cliente do Instagram (15/11/2026)
+
+- **Sintoma:** `/status 3 preparo` respondeu "Não consegui avisar o cliente". O log do `pedidos-chatbot` dizia `VITRINE_URL ou VITRINE_AGENT_SECRET não configurados`: faltava `VITRINE_URL` no Render. O Claude acrescentou a variável (`https://vitrine-instagram.onrender.com`; é só um endereço, não é segredo).
+- **Problema seguinte, evitado:** o aviso vai do `pedidos-chatbot` para a vitrine, de um serviço do Render para outro. Com a vitrine dormindo, ele levaria 502 e não a acordaria (5.5). Agora o agente de vendas pede `wake_agent('vitrine')` ao Supabase e repete o envio por até 75 s. O 502 da própria vitrine, quando o Instagram recusa o envio, vem com JSON `{ error }` e não é repetido.
+- **Supabase:** a tabela `vitrine_agent_urls` ganhou a linha `vitrine`. O Claude aplicou a mudança no `comercio-chatbot` em 15/11 e testou: as três linhas devolveram número de pedido do `pg_net`.
