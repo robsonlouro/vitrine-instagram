@@ -16,7 +16,7 @@ Use este texto para retomar o projeto com uma IA.
 
 ## Estado — 14/11/2026
 
-- Código e 27 testes prontos: webhook com assinatura, menu com Agendamento, Vendas e Falar conosco, repasse aos agentes, `/send` para avisos.
+- Código e 32 testes prontos: webhook com assinatura, menu com Agendamento, Vendas e Falar conosco, repasse aos agentes, `/send` para avisos.
 - Tabela `vitrine_sessions` no Supabase `comercio-chatbot`.
-- Meta: app "Vitrine Agentes" com login unificado (livro 5.2); conta @ia_paranegocio no portfólio e testadora; token gerado pela pessoa usuária. Serviço no Render (https://vitrine-instagram.onrender.com) e webhook configurado no Meta; o primeiro teste pelo Direct não teve resposta (livro 5.3).
-- Porta do agente de vendas pronta (pedidos-chatbot PR #9). Próximo: descobrir pelo log por que o Direct não respondeu; porta no agente de agendamento.
+- Meta: app "Vitrine Agentes" com login unificado (livro 5.2); conta @ia_paranegocio no portfólio e testadora; token gerado pela pessoa usuária. Serviço no Render (https://vitrine-instagram.onrender.com) e webhook configurado no Meta; campo `messages` assinado em 15/11; o Direct chega à vitrine e o menu responde (livro 5.4).
+- Porta do agente de vendas pronta (pedidos-chatbot PR #9). A vitrine acorda o agente escolhido e tenta de novo por até 75 s (livro 5.4). Próximo: porta no agente de agendamento; pedido completo pelo Direct.

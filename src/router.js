@@ -1,4 +1,4 @@
-import { AGENTS, CONTACT_TEXT, MENU_BUTTONS, SWITCH_BUTTON, UNAVAILABLE_TEXT, agentIntro, menuText, parseCommand } from './menu.js';
+import { AGENTS, CONTACT_TEXT, MENU_BUTTONS, SWITCH_BUTTON, UNAVAILABLE_TEXT, WAKING_TEXT, agentIntro, menuText, parseCommand } from './menu.js';
 import { safeError } from './log-safety.js';
 
 // Decide o que responder a cada mensagem do Instagram:
@@ -8,7 +8,8 @@ import { safeError } from './log-safety.js';
 export function createRouter({ sessions, agents, log = console }) {
   const menu = () => [{ text: menuText(), buttons: MENU_BUTTONS }];
 
-  async function handle(event) {
+  // notify envia uma mensagem na hora (ex.: "só um instante"), antes das respostas finais.
+  async function handle(event, { notify } = {}) {
     const { userId } = event;
     const session = await sessions.get(userId);
     const command = parseCommand(event, { inMenu: session.mode === 'menu' });
@@ -23,6 +24,7 @@ export function createRouter({ sessions, agents, log = console }) {
     }
     if (command.type === 'agent') {
       await sessions.set(userId, command.agent.id);
+      agents.warm?.(command.agent.id);
       return [{ text: agentIntro(command.agent), buttons: [SWITCH_BUTTON] }];
     }
 
@@ -34,7 +36,7 @@ export function createRouter({ sessions, agents, log = console }) {
       return [{ text: 'Por enquanto entendo só mensagens de texto. Pode escrever?', buttons: [SWITCH_BUTTON] }];
     }
     try {
-      const replies = await agents.ask(agent.id, event);
+      const replies = await agents.ask(agent.id, event, { onRetry: () => notify?.({ text: WAKING_TEXT(agent), buttons: [] }) });
       if (!replies.length) return [];
       // "Trocar agente" sempre por último, depois dos botões do próprio agente.
       return replies.map((reply, index) => (index === replies.length - 1

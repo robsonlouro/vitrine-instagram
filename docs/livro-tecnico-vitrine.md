@@ -53,3 +53,9 @@ Ao configurar o app "Vitrine Agentes", o Meta informou que a configuração "API
 - Webhook configurado pela pessoa usuária no painel do Meta. Uma mensagem no Direct não teve resposta, e o log não mostrava nada: a vitrine recusava assinatura errada em silêncio e não registrava as chamadas recebidas, então não dava para saber se o Meta tinha chamado.
 - **Agora o log mostra:** "Webhook recebido" com o tipo e as contagens (nunca o texto), e "Webhook recusado" quando a assinatura não confere, indicando conferir `INSTAGRAM_APP_SECRET`.
 - No mesmo log: `VITRINE_AGENT_SECRET ausente ou curto`. Sem ele, o menu aparece, mas os agentes respondem "indisponível".
+
+### 5.4 Webhook ligado e agentes dormindo (15/11/2026)
+
+- **Causa do teste sem resposta (5.3):** os campos do webhook no painel do Meta estavam todos desativados. A URL e o token tinham sido salvos, mas nenhum campo estava assinado. Com `messages` assinado, às 10:02 o "oi" chegou e o menu foi enviado.
+- **Agentes "indisponíveis":** às 10:04 o Agente de Vendas respondeu 502. Era o Render acordando o serviço gratuito, que leva até ~50 s. Às 10:05 o Agente de Agendamento respondeu 429; ele ainda não tem a porta do Instagram.
+- **Correção:** ao escolher um agente no menu, a vitrine já faz uma chamada para acordá-lo. Se o agente responder 502/503/504, a conexão falhar ou o tempo esgotar, a vitrine tenta de novo a cada 4 s, por até 75 s no total, e na primeira nova tentativa avisa "Só um instante, estou chamando o Agente de...". Erro definitivo (401, 429, 500) não repete. Uma nova tentativa depois de tempo esgotado não duplica o pedido: o agente barra o mesmo ID de mensagem.

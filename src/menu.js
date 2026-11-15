@@ -34,6 +34,7 @@ export const agentIntro = (agent) => `Você está falando com o ${agent.name}. P
 
 export const CONTACT_TEXT = 'Pode escrever sua mensagem: a equipe responde pessoalmente por aqui, assim que possível. Para voltar a testar os agentes, escreva "menu".';
 
+export const WAKING_TEXT = (agent) => `Só um instante, estou chamando o ${agent.name}... ⏳`;
 export const UNAVAILABLE_TEXT = (agent) => `O ${agent.name} está indisponível agora. Tente de novo em alguns minutos ou escreva "menu".`;
 
 const normalize = (text) => String(text ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').trim().replace(/\s+/g, ' ');
