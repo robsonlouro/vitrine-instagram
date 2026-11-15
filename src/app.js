@@ -59,7 +59,7 @@ export function createApp({ config, router, instagram, log = console }) {
   async function processEvent(event) {
     try {
       instagram.rememberAccount?.(event.accountId);
-      const replies = await router.handle(event);
+      const replies = await router.handle(event, { notify: (message) => instagram.send(event.userId, message) });
       for (const message of replies) await instagram.send(event.userId, message);
     } catch (error) {
       log.error('Falha ao atender mensagem do Instagram:', safeError(error));
