@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { parseWebhook, verifyChallenge, verifySignature } from './instagram.js';
 import { safeError } from './log-safety.js';
+import { officeBusy, officeError } from './office-telemetry.js';
 
 export const WEBHOOK_PATH = '/instagram/webhook';
 export const SEND_PATH = '/send';
@@ -57,12 +58,14 @@ export function createApp({ config, router, instagram, log = console }) {
   }
 
   async function processEvent(event) {
+    officeBusy('Encaminhando uma conversa do Instagram');
     try {
       instagram.rememberAccount?.(event.accountId);
       const replies = await router.handle(event, { notify: (message) => instagram.send(event.userId, message) });
       for (const message of replies) await instagram.send(event.userId, message);
     } catch (error) {
       log.error('Falha ao atender mensagem do Instagram:', safeError(error));
+      officeError('Falha ao atender uma mensagem do Instagram');
     }
   }
 
@@ -70,6 +73,7 @@ export function createApp({ config, router, instagram, log = console }) {
     const raw = await readBody(req);
     if (!verifySignature(raw, req.headers['x-hub-signature-256'], config.appSecret)) {
       // Sem este aviso, chave errada no Render parecia "o Meta não manda nada".
+      officeError('Webhook do Instagram recusado (assinatura)');
       log.warn(`Webhook recusado: assinatura ${req.headers['x-hub-signature-256'] ? 'não confere' : 'ausente'}. Confira INSTAGRAM_APP_SECRET (chave secreta do app no Meta).`);
       return reply(res, 401, 'assinatura inválida');
     }
